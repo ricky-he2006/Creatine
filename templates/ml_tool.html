@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <h1 class="display-6"><i class="bi bi-robot"></i> ML Protocol Optimizer</h1>
+        <p class="text-muted">Enter your profile to get personalized creatine dosage and duration recommendations</p>
+    </div>
+</div>
+
+<!-- Input Form -->
+<div class="card mb-4">
+    <div class="card-header">
+        <h5 class="mb-0"><i class="bi bi-person-fill-gear"></i> Your Profile</h5>
+    </div>
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label fw-bold">Age</label>
+                <input type="range" class="form-range" id="input-age" min="18" max="50" value="30" oninput="updateAgeLabel(this.value)">
+                <div class="d-flex justify-content-between">
+                    <small>18</small>
+                    <strong id="age-label" class="text-primary">30 years</strong>
+                    <small>50</small>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-bold">Gender</label>
+                <select class="form-select" id="input-gender">
+                    <option value="M">Male</option>
+                    <option value="F">Female</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-bold">Optimization Target</label>
+                <select class="form-select" id="input-target">
+                    <option value="all">All Outcomes (Balanced)</option>
+                    <option value="physical">Physical Performance Only</option>
+                    <option value="cognitive">Cognitive Performance Only</option>
+                    <option value="bench">Bench Press Gain</option>
+                    <option value="squat">Squat Gain</option>
+                </select>
+            </div>
+        </div>
+        <div class="mt-4">
+            <button class="btn btn-primary btn-lg" id="calculate-btn">
+                <i class="bi bi-calculator"></i> Calculate Optimal Protocol
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Results Section -->
+<div class="card mb-4" id="results-card" style="display: none;">
+    <div class="card-header bg-success text-white">
+        <h5 class="mb-0"><i class="bi bi-trophy-fill"></i> Your Recommended Protocol</h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-6">
+                <div class="alert alert-success">
+                    <h5><i class="bi bi-droplet"></i> Dosage Recommendation</h5>
+                    <div class="display-6 text-success" id="result-dosage">4 g/day</div>
+                    <p class="mb-0 text-muted">Take this amount daily for optimal results</p>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="alert alert-info">
+                    <h5><i class="bi bi-calendar-check"></i> Duration Recommendation</h5>
+                    <div class="display-6 text-info" id="result-duration">10 weeks</div>
+                    <p class="mb-0 text-muted">Continue for this duration to maximize benefits</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Expected Outcomes -->
+        <div class="row mt-4">
+            <div class="col-12">
+                <h4 class="mb-3"><i class="bi bi-graph-up-arrow"></i> Expected Outcomes</h4>
+                <div class="table-responsive">
+                    <table class="table table-bordered">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Metric</th>
+                                <th>Predicted Change</th>
+                                <th>Interpretation</th>
+                            </tr>
+                        </thead>
+                        <tbody id="outcomes-table">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Confidence Indicator -->
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="alert alert-secondary">
+                    <h6><i class="bi bi-info-circle"></i> How This Works</h6>
+                    <p class="mb-0 small">
+                        Our ML model uses Random Forest regression trained on 100 participants from the clinical study.
+                        It analyzes how age, gender, dosage, and duration interact with outcomes to find the optimal
+                        protocol for your profile. The model predicts changes across all metrics and finds the dosage/
+                        duration combination that maximizes your preferred outcome.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Update age label
+function updateAgeLabel(value) {
+    document.getElementById('age-label').textContent = value + ' years';
+}
+
+// Calculate button
+document.getElementById('calculate-btn').addEventListener('click', async function() {
+    const age = parseInt(document.getElementById('input-age').value);
+    const gender = document.getElementById('input-gender').value;
+    const target = document.getElementById('input-target').value;
+
+    // Disable button during calculation
+    const btn = document.getElementById('calculate-btn');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Calculating...';
+
+    try {
+        const response = await fetch('/api/ml-predict', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ age, gender, target }),
+        });
+
+        const data = await response.json();
+
+        // Update results
+        document.getElementById('result-dosage').textContent = data.optimal_dosage + ' g/day';
+        document.getElementById('result-duration').textContent = data.optimal_duration + ' weeks';
+
+        // Populate outcomes table
+        const tbody = document.getElementById('outcomes-table');
+        const outcomes = data.predicted_outcomes;
+
+        const metricNames = {
+            bench_press_change_kg: 'Bench Press (kg)',
+            squat_change_kg: 'Squat (kg)',
+            repetitions_bench_change: 'Bench Reps',
+            memory_score_change: 'Memory Score',
+            reaction_time_pct_faster: 'Reaction Time',
+        };
+
+        tbody.innerHTML = '';
+        for (const [key, value] of Object.entries(outcomes)) {
+            const sign = value >= 0 ? '+' : '';
+            const interpretation = value > 0 ? 'Positive' : 'Neutral/Negative';
+            tbody.innerHTML += `
+                <tr>
+                    <td>${metricNames[key]}</td>
+                    <td><strong>${sign}${value.toFixed(2)}</strong></td>
+                    <td><span class="badge bg-${value > 0 ? 'success' : 'secondary'}">${interpretation}</span></td>
+                </tr>
+            `;
+        }
+
+        // Show results card
+        document.getElementById('results-card').style.display = 'block';
+
+    } catch (error) {
+        console.error('Error:', error);
+        alert('Error calculating recommendations. Please try again.');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-calculator"></i> Calculate Optimal Protocol';
+    }
+});
+</script>
+{% endblock %}

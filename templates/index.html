@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <h1 class="display-6">Creatine Study Dashboard</h1>
+        <p class="text-muted">Analyzing the effects of creatine supplementation on physical and cognitive performance</p>
+    </div>
+</div>
+
+<!-- Summary Statistics Cards -->
+<div class="row mb-4">
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="card text-white bg-primary h-100">
+            <div class="card-body">
+                <h5 class="card-title">Total Participants</h5>
+                <p class="card-text display-4">{{ stats.total_n }}</p>
+                <small class="text-white-50">50 Creatine + 50 Placebo</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="card text-white bg-success h-100">
+            <div class="card-body">
+                <h5 class="card-title">Average Effect Size</h5>
+                <p class="card-text display-4">
+                    {% set cohen_d_list = stats.effect_sizes.values() | map(attribute='cohen_d') | list %}
+{% set avg_d = (cohen_d_list | select('number') | list | sum) / (cohen_d_list | select('number') | list | length) if (cohen_d_list | select('number') | list | length) > 0 else 0 %}
+                    {{ '%.2f' % (avg_d if avg_d else 0) }}
+                    <i class="bi bi-award"></i>
+                </p>
+                <small class="text-white-50">Cohen's d (large effects)</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="card text-white bg-info h-100">
+            <div class="card-body">
+                <h5 class="card-title">Bench Press Gain</h5>
+                <p class="card-text display-5">
+                    {% set c = stats.effect_sizes['Bench Press (kg)'] %}
+                    {{ '%.1f' % c.creatine_mean }} kg <small class="text-white-75">({{ '%.1f' % c.placebo_mean }} PL)</small>
+                </p>
+                <small class="text-white-50">Creatine vs Placebo</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="card text-white bg-warning h-100">
+            <div class="card-body">
+                <h5 class="card-title">Memory Improvement</h5>
+                <p class="card-text display-5">
+                    {% set c = stats.effect_sizes['Memory Score'] %}
+                    {{ '%.1f' % c.creatine_mean }} pts <small class="text-white-75">({{ '%.1f' % c.placebo_mean }} PL)</small>
+                </p>
+                <small class="text-white-50">Creatine vs Placebo</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Key Findings -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="bi bi-graph-up"></i> Key Findings</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6>Physical Performance</h6>
+                        <ul>
+                            <li>Bench press: <strong>{{ '%.2f' % stats.effect_sizes['Bench Press (kg)'].cohen_d }}</strong> effect (large)</li>
+                            <li>Squat: <strong>{{ '%.2f' % stats.effect_sizes['Squat (kg)'].cohen_d }}</strong> effect (large)</li>
+                            <li>Bench reps: <strong>{{ '%.2f' % stats.effect_sizes['Reps (Bench)'].cohen_d }}</strong> effect (large)</li>
+                        </ul>
+                    </div>
+                    <div class="col-md-6">
+                        <h6>Cognitive Outcomes</h6>
+                        <ul>
+                            <li>Memory score: <strong>{{ '%.2f' % stats.effect_sizes['Memory Score'].cohen_d }}</strong> effect (large)</li>
+                            <li>Reaction time: <strong>{{ '%.2f' % stats.effect_sizes['Reaction Time (% faster)'].cohen_d }}</strong> effect (large)</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Visualizations -->
+<div class="row">
+    <div class="col-12">
+        <h3 class="mb-4"><i class="bi bi-images"></i> Generated Visualizations</h3>
+        {% if png_files %}
+        <div class="row">
+            {% for png in png_files[:9] %}
+            <div class="col-md-4 mb-3">
+                <div class="card">
+                    <img src="{{ url_for('static', filename='pngs/' + png) }}" class="card-img-top" alt="Chart">
+                    <div class="card-body">
+                        <p class="card-text text-center">{{ png.replace('.png', '') }}</p>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="alert alert-info">
+            <i class="bi bi-info-circle"></i> No visualizations found. Run <code>python generate_pngs.py</code> to generate charts.
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Summary Table -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-table"></i> Effect Sizes (Cohen's d)</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Metric</th>
+                                <th>Creatine Mean</th>
+                                <th>Placebo Mean</th>
+                                <th>Effect Size (d)</th>
+                                <th>Interpretation</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for metric, data in stats.effect_sizes.items() %}
+                            <tr>
+                                <td>{{ metric }}</td>
+                                <td>{{ '%.2f' % data.creatine_mean }}</td>
+                                <td>{{ '%.2f' % data.placebo_mean }}</td>
+                                <td><strong>{{ '%.2f' % data.cohen_d }}</strong></td>
+                                <td><span class="badge bg-{{ 'success' if data.cohen_d > 0.8 else 'warning' if data.cohen_d > 0.5 else 'secondary' }}">{{ data.interpretation }}</span></td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
