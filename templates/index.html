@@ -98,7 +98,7 @@
             {% for png in png_files[:9] %}
             <div class="col-md-4 mb-3">
                 <div class="card">
-                    <img src="{{ url_for('static', filename='pngs/' + png) }}" class="card-img-top" alt="Chart">
+                    <img src="{{ url_for('static', filename='pngs/' + png) }}" class="card-img-top zoom-image" alt="Chart" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Click to view full size">
                     <div class="card-body">
                         <p class="card-text text-center">{{ png.replace('.png', '') }}</p>
                     </div>

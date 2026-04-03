@@ -10,19 +10,19 @@ This repo uses:
 - Reaction time expressed as % faster (positive is better)
 """
 
+import os
+from pathlib import Path
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 
+PNG_DIR = Path(os.environ.get("PNG_DIR", Path(__file__).parent / "static" / "pngs"))
 
-CSV_FILE = "creatine.csv"
 CHART_TITLE = "Creatine vs Placebo: Average Performance Improvements"
-# OUTFILE is set by generate_pngs.py
-if not "OUTFILE" in globals():
-    OUTFILE = "21_radar.png"
 
 
 def load_and_process_data(filepath: str) -> pd.DataFrame:
+    """Load and process the creatine dataset."""
     df = pd.read_csv(filepath).copy()
 
     required_cols = [
@@ -45,6 +45,7 @@ def load_and_process_data(filepath: str) -> pd.DataFrame:
 
 
 def calculate_metrics(df: pd.DataFrame) -> dict[str, dict[str, float]]:
+    """Calculate mean values for each metric and group."""
     creatine_df = df[df["group"] == "Creatine"]
     placebo_df = df[df["group"] == "Placebo"]
     if creatine_df.empty or placebo_df.empty:
@@ -74,12 +75,14 @@ def calculate_metrics(df: pd.DataFrame) -> dict[str, dict[str, float]]:
     }
 
 
-def create_radar_chart(metrics_data: dict[str, dict[str, float]], title: str):
+def create_radar_chart(metrics_data: dict[str, dict[str, float]], title: str, png_dir=None):
+    """Create and save radar chart."""
+    png_dir = png_dir or Path(os.environ.get("PNG_DIR", Path(__file__).parent / "static" / "pngs"))
+
     metrics = list(metrics_data.keys())
     creatine_values = np.array([metrics_data[m]["Creatine"] for m in metrics], dtype=float)
     placebo_values = np.array([metrics_data[m]["Placebo"] for m in metrics], dtype=float)
 
-    # Normalize per metric to 0–100 scale across both groups (like your script).
     max_values = np.maximum(np.maximum(creatine_values, placebo_values), 1e-6)
     creatine_norm = (creatine_values / max_values) * 100
     placebo_norm = (placebo_values / max_values) * 100
@@ -108,55 +111,31 @@ def create_radar_chart(metrics_data: dict[str, dict[str, float]], title: str):
     plt.title(title, size=16, fontweight="bold", y=1.08)
     plt.legend(loc="upper right", bbox_to_anchor=(1.25, 1.02), fontsize=12, frameon=False)
 
-    # Raw value annotations (Creatine only for clarity).
     for i, (c_val, p_val) in enumerate(zip(creatine_values, placebo_values)):
         angle = angles[i]
-
-        # Push labels slightly outside the polygon so they don't collide with points.
         c_r = min(98, creatine_norm[i] + 7)
 
         ax.text(
-            angle,
-            c_r,
-            f"{c_val:.1f}",
-            ha="center",
-            va="center",
-            fontsize=12,
-            color="#085041",
-            fontweight="bold",
+            angle, c_r, f"{c_val:.1f}",
+            ha="center", va="center",
+            fontsize=12, color="#085041", fontweight="bold",
             bbox=dict(boxstyle="round,pad=0.22", fc="white", ec="#1D9E75", lw=1.1, alpha=0.95),
         )
 
-    # Extra room for outer axis labels so they are fully visible.
     plt.subplots_adjust(top=0.88, bottom=0.08, left=0.08, right=0.92)
     return fig
 
 
-def print_summary(metrics_data: dict[str, dict[str, float]]) -> None:
-    print("\n" + "=" * 68)
-    print("CREATINE vs PLACEBO — PERFORMANCE SUMMARY")
-    print("=" * 68)
-    print(f"{'Metric':<22} {'Creatine':>12} {'Placebo':>12} {'Δ vs PL':>12}")
-    print("-" * 68)
+def main(df, png_dir=None):
+    """Generate radar chart for creatine vs placebo.
 
-    for metric, values in metrics_data.items():
-        c = values["Creatine"]
-        p = values["Placebo"]
-        delta = c - p
-        print(f"{metric.replace(chr(10),' '):<22} {c:>12.2f} {p:>12.2f} {delta:>12.2f}")
+    Args:
+        df: DataFrame with data
+        png_dir: Optional override for PNG directory
+    """
+    png_dir = png_dir or PNG_DIR
 
-    print("=" * 68)
-
-
-def main() -> None:
-    df = load_and_process_data(CSV_FILE)
     metrics_data = calculate_metrics(df)
-    fig = create_radar_chart(metrics_data, CHART_TITLE)
-    print_summary(metrics_data)
-    fig.savefig(OUTFILE, dpi=150, bbox_inches="tight")
+    fig = create_radar_chart(metrics_data, CHART_TITLE, png_dir)
+    fig.savefig(png_dir / "21_radar.png", dpi=150, bbox_inches="tight")
     plt.close(fig)
-
-
-if __name__ == "__main__":
-    main()
-

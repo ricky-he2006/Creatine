@@ -7,6 +7,7 @@ let dashboardData = null;
 document.addEventListener('DOMContentLoaded', async function() {
     await loadDashboardStats();
     setupEventListeners();
+    setupImageZoom();
 });
 
 // Load dashboard statistics
@@ -71,6 +72,88 @@ const ChartUtils = {
     },
 };
 
+// Image zoom functionality
+function setupImageZoom() {
+    const images = document.querySelectorAll('img');
+
+    images.forEach(img => {
+        // Create zoom overlay
+        const overlay = document.createElement('div');
+        overlay.className = 'zoom-overlay';
+        overlay.style.display = 'none';
+        overlay.style.position = 'fixed';
+        overlay.style.top = '0';
+        overlay.style.left = '0';
+        overlay.style.width = '100%';
+        overlay.style.height = '100%';
+        overlay.style.backgroundColor = 'rgba(0, 0, 0, 0.9)';
+        overlay.style.zIndex = '9999';
+        overlay.style.cursor = 'zoom-out';
+        overlay.style.display = 'flex';
+        overlay.style.alignItems = 'center';
+        overlay.style.justifyContent = 'center';
+
+        // Zoom image container
+        const zoomContainer = document.createElement('div');
+        zoomContainer.style.position = 'relative';
+        zoomContainer.style.maxWidth = '90%';
+        zoomContainer.style.maxHeight = '90%';
+
+        const zoomImg = document.createElement('img');
+        zoomImg.src = img.src;
+        zoomImg.style.maxWidth = '100%';
+        zoomImg.style.maxHeight = '90vh';
+        zoomImg.style.cursor = 'zoom-out';
+
+        // Close button
+        const closeBtn = document.createElement('button');
+        closeBtn.innerHTML = '&times;';
+        closeBtn.style.position = 'absolute';
+        closeBtn.style.top = '20px';
+        closeBtn.style.right = '20px';
+        closeBtn.style.background = 'white';
+        closeBtn.style.border = 'none';
+        closeBtn.style.borderRadius = '50%';
+        closeBtn.style.width = '40px';
+        closeBtn.style.height = '40px';
+        closeBtn.style.fontSize = '24px';
+        closeBtn.style.cursor = 'pointer';
+        closeBtn.style.display = 'flex';
+        closeBtn.style.alignItems = 'center';
+        closeBtn.style.justifyContent = 'center';
+        closeBtn.style.color = '#333';
+        closeBtn.style.boxShadow = '0 2px 10px rgba(0,0,0,0.3)';
+
+        closeBtn.addEventListener('click', function() {
+            overlay.style.display = 'none';
+        });
+
+        // Close on clicking outside image
+        overlay.addEventListener('click', function(e) {
+            if (e.target === overlay) {
+                overlay.style.display = 'none';
+            }
+        });
+
+        // Keyboard support (Escape to close)
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape' && overlay.style.display === 'flex') {
+                overlay.style.display = 'none';
+            }
+        });
+
+        zoomContainer.appendChild(zoomImg);
+        zoomContainer.appendChild(closeBtn);
+        overlay.appendChild(zoomContainer);
+        document.body.appendChild(overlay);
+
+        // Click image to open zoom
+        img.addEventListener('click', function() {
+            overlay.style.display = 'flex';
+        });
+    });
+}
+
 // Export for use in other scripts
 window.CreatineDashboard = {
     dashboardData,
@@ -78,4 +161,5 @@ window.CreatineDashboard = {
     formatNumber,
     getValueColor,
     ChartUtils,
+    setupImageZoom,
 };

@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 
 import matplotlib
+import pandas as pd
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -31,11 +32,7 @@ MODULES = [
     "slopegraphs",
     "dosage_duration_heatmap",
     "cognitive_vs_physical",
-    "reaction_time_prepost",
-    "bench_prepost",
-    "squat_prepost",
-    "reps_prepost",
-    "memory_prepost",
+    "prepost",
     "nonresponders",
     "summary_table",
     "gender_outcomes",
@@ -67,17 +64,19 @@ def main() -> int:
 
     print("Regenerating PNG charts...")
     failures: list[tuple[str, str]] = []
+
+    # Load data once and pass to all modules
+    df = pd.read_csv(CSV_PATH)
+    df["reaction_time_pct_faster"] = (
+        (df["reaction_time_ms_pre"] - df["reaction_time_ms_post"]) / df["reaction_time_ms_pre"] * 100
+    )
+
     for module_name in MODULES:
         try:
             module = importlib.import_module(module_name)
-            # Make PNG_DIR available to the module
-            module.PNG_DIR = PNG_DIR
-            # For creatine_radar, also set OUTFILE
-            if module_name == "creatine_radar":
-                module.OUTFILE = PNG_DIR / "21_radar.png"
-            # Most modules generate PNGs at import time; some expose main().
+            # Call main() with df and png_dir
             if hasattr(module, "main") and callable(module.main):
-                module.main()
+                module.main(df, PNG_DIR)
             plt.close("all")
             print(f"  OK  {module_name}")
         except Exception as exc:  # noqa: BLE001
