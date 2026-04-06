@@ -2,6 +2,7 @@
 
 // Global data storage
 let dashboardData = null;
+let imageZoomEscapeBound = false;
 
 // Initialize dashboard
 document.addEventListener('DOMContentLoaded', async function() {
@@ -72,12 +73,13 @@ const ChartUtils = {
     },
 };
 
-// Image zoom functionality
+// Image zoom functionality (overlay hidden until image is clicked)
 function setupImageZoom() {
-    const images = document.querySelectorAll('img');
+    const images = document.querySelectorAll('img.zoom-image:not([data-zoom-init])');
 
     images.forEach(img => {
-        // Create zoom overlay
+        img.dataset.zoomInit = '1';
+        // Create zoom overlay — keep hidden until click (do not set display:flex here)
         const overlay = document.createElement('div');
         overlay.className = 'zoom-overlay';
         overlay.style.display = 'none';
@@ -89,7 +91,6 @@ function setupImageZoom() {
         overlay.style.backgroundColor = 'rgba(0, 0, 0, 0.9)';
         overlay.style.zIndex = '9999';
         overlay.style.cursor = 'zoom-out';
-        overlay.style.display = 'flex';
         overlay.style.alignItems = 'center';
         overlay.style.justifyContent = 'center';
 
@@ -135,13 +136,6 @@ function setupImageZoom() {
             }
         });
 
-        // Keyboard support (Escape to close)
-        document.addEventListener('keydown', function(e) {
-            if (e.key === 'Escape' && overlay.style.display === 'flex') {
-                overlay.style.display = 'none';
-            }
-        });
-
         zoomContainer.appendChild(zoomImg);
         zoomContainer.appendChild(closeBtn);
         overlay.appendChild(zoomContainer);
@@ -152,6 +146,16 @@ function setupImageZoom() {
             overlay.style.display = 'flex';
         });
     });
+
+    if (!imageZoomEscapeBound && images.length) {
+        imageZoomEscapeBound = true;
+        document.addEventListener('keydown', function(e) {
+            if (e.key !== 'Escape') return;
+            document.querySelectorAll('.zoom-overlay').forEach(function(el) {
+                if (el.style.display === 'flex') el.style.display = 'none';
+            });
+        });
+    }
 }
 
 // Export for use in other scripts
